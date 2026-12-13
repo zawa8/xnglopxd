@@ -482,39 +482,39 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
                 // Notepad++-style menu bar
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                     MenuButton("fayil") { close ->
-                        MenuItem("New", "Ctrl+N") { close(); newTab() }
-                        MenuItem("Open...", "Ctrl+O") { close(); doOpen() }
+                        MenuItem("niyu", "Ctrl+N") { close(); newTab() }
+                        MenuItem("open...", "Ctrl+O") { close(); doOpen() }
                         HorizontalDivider()
-                        MenuItem("Save", "Ctrl+S") { close(); state.save() }
-                        MenuItem("Save as...", "Ctrl+Shift+S") { close(); state.saveAs() }
+                        MenuItem("sawe", "Ctrl+S") { close(); state.save() }
+                        MenuItem("sawe az...", "Ctrl+Shift+S") { close(); state.saveAs() }
                         HorizontalDivider()
-                        MenuItem("Close tab", "Ctrl+W") { close(); requestClose(state) }
-                        MenuItem("Exit") { close(); doExit() }
+                        MenuItem("klos tab", "Ctrl+W") { close(); requestClose(state) }
+                        MenuItem("egzit") { close(); doExit() }
                     }
                     MenuButton("edit") { close ->
-                        MenuItem("Undo", "Ctrl+Z", enabled = state.undoManager.canUndo) { close(); state.undo() }
-                        MenuItem("Redo", "Ctrl+Y", enabled = state.undoManager.canRedo) { close(); state.redo() }
+                        MenuItem("andu", "Ctrl+Z", enabled = state.undoManager.canUndo) { close(); state.undo() }
+                        MenuItem("ridu", "Ctrl+Y", enabled = state.undoManager.canRedo) { close(); state.redo() }
                         HorizontalDivider()
-                        MenuItem("Cut") { close(); clipboard.setText(AnnotatedString(state.cut())) }
-                        MenuItem("Copy") { close(); clipboard.setText(AnnotatedString(state.selectionOrLine())) }
-                        MenuItem("Paste") {
+                        MenuItem("kat") { close(); clipboard.setText(AnnotatedString(state.cut())) }
+                        MenuItem("kopi") { close(); clipboard.setText(AnnotatedString(state.selectionOrLine())) }
+                        MenuItem("pest") {
                             close()
                             clipboard.getText()?.text?.let {
                                 state.replaceSelection(it.replace("\r\n", "\n").replace('\r', '\n'))
                             }
                         }
-                        MenuItem("Select all", "Ctrl+A") { close(); state.selectAll() }
+                        MenuItem("silekt ol", "Ctrl+A") { close(); state.selectAll() }
                         HorizontalDivider()
-                        MenuItem("Duplicate line", "Ctrl+D") { close(); state.duplicateLine() }
-                        MenuItem("Delete line", "Ctrl+L") { close(); state.deleteLine() }
-                        MenuItem("Move line up") { close(); state.moveLineUp() }
-                        MenuItem("Move line down") { close(); state.moveLineDown() }
+                        MenuItem("dyuplikeyt lain", "Ctrl+D") { close(); state.duplicateLine() }
+                        MenuItem("dilit lain", "Ctrl+L") { close(); state.deleteLine() }
+                        MenuItem("muw lain ap") { close(); state.moveLineUp() }
+                        MenuItem("muw lain daun") { close(); state.moveLineDown() }
                         HorizontalDivider()
-                        MenuItem("UPPERCASE") { close(); state.transformSelection { it.uppercase() } }
-                        MenuItem("lowercase") { close(); state.transformSelection { it.lowercase() } }
-                        MenuItem("Trim trailing spaces") { close(); state.transformSelection(TextOps::trimTrailingSpaces) }
+                        MenuItem("apar kes") { close(); state.transformSelection { it.uppercase() } }
+                        MenuItem("lowar kes") { close(); state.transformSelection { it.lowercase() } }
+                        MenuItem("trim treyling speses") { close(); state.transformSelection(TextOps::trimTrailingSpaces) }
                         HorizontalDivider()
-                        MenuItem("Insert date/time") {
+                        MenuItem("insart deyt/taim") {
                             close()
                             state.replaceSelection(
                                 SimpleDateFormat("HH:mm dd-MM-yyyy", Locale.getDefault()).format(Date())
@@ -522,24 +522,24 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
                         }
                     }
                     MenuButton("srch") { close ->
-                        MenuItem("Find...", "Ctrl+F") { close(); openFind(false) }
-                        MenuItem("Replace...", "Ctrl+H") { close(); openFind(true) }
-                        MenuItem("Find next", "F3", enabled = matches.isNotEmpty()) { close(); findNext() }
-                        MenuItem("Find previous", "Shift+F3", enabled = matches.isNotEmpty()) { close(); findPrev() }
+                        MenuItem("faind...", "Ctrl+F") { close(); openFind(false) }
+                        MenuItem("riples...", "Ctrl+H") { close(); openFind(true) }
+                        MenuItem("faind nekst", "F3", enabled = matches.isNotEmpty()) { close(); findNext() }
+                        MenuItem("faind priwiyas", "Shift+F3", enabled = matches.isNotEmpty()) { close(); findPrev() }
                         HorizontalDivider()
-                        MenuItem("Go to line...", "Ctrl+G") { close(); gotoOpen = true }
+                        MenuItem("go tu lain...", "Ctrl+G") { close(); gotoOpen = true }
                     }
                     MenuButton("wiyu") { close ->
-                        MenuItem(if (wordWrap) "Word wrap: on" else "Word wrap: off") {
+                        MenuItem(if (wordWrap) "word rap: on" else "word rap: of") {
                             close()
                             wordWrap = !wordWrap
                             prefs.edit().putBoolean("word-wrap", wordWrap).apply()
                         }
-                        MenuItem("Next tab", "Ctrl+Tab", enabled = docs.size > 1) {
+                        MenuItem("nekst tab", "Ctrl+Tab", enabled = docs.size > 1) {
                             close()
                             switchTo((docs.indexOf(state) + 1) % docs.size)
                         }
-                        MenuItem("Previous tab", "Ctrl+Shift+Tab", enabled = docs.size > 1) {
+                        MenuItem("priwiyas tab", "Ctrl+Shift+Tab", enabled = docs.size > 1) {
                             close()
                             switchTo((docs.indexOf(state) - 1 + docs.size) % docs.size)
                         }
@@ -565,11 +565,11 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
                         }
                     }
                     MenuButton("ttr") { close ->
-                        MenuItem("-> xi38 (full romanization)") {
+                        MenuItem("-> xi38 (ful romanaizesn)") {
                             close()
                             state.transformSelection(XngloCore::toXi38)
                         }
-                        MenuItem("-> u38 (keep native letters)") {
+                        MenuItem("-> u38 (kip netiw letars)") {
                             close()
                             state.transformSelection(XngloCore::toU38)
                         }

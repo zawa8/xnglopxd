@@ -1,4 +1,4 @@
-# xnglopxd -- htr-xnglo notepad (Android)
+# xnglopxd -- xnglopxd notepad (Android)
 
 An Android notepad app with a font picker and xnglotr
 (https://github.com/zawa8/xnglotr) -integrated transliteration (xi38 full
@@ -89,9 +89,6 @@ This passes the same assertions as xnglotr's own
   the wrapper jar is a binary that shouldn't be hand-typed. Opening this
   project in Android Studio should generate one automatically; otherwise
   run `gradle wrapper` once on a machine with Gradle installed.
-- No launcher icon (`android:icon` removed from `AndroidManifest.xml`
-  rather than pointing at a `@mipmap/ic_launcher` that doesn't exist) --
-  add one under `app/src/main/res/mipmap-*/` when there's real artwork.
 - No autosave of unsaved text across process death. Tabs: one
   `EditorState` per tab (`MainActivity.kt` `docs`); View > Word wrap
   toggles wrapping (off = text field inside a horizontal scroll).

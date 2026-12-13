@@ -1,4 +1,4 @@
-# htr-xnglo notepad (xnglopxd)
+# xnglopxd notepad (xnglopxd)
 
 An Android notepad app with a font picker and xnglotr
 (https://github.com/zawa8/xnglotr) -integrated transliteration, plus Notepad++-style file (new/open/save/save as)

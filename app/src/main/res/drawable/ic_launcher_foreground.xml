@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- notepad page with a folded corner, two text lines and a bold orange x (xnglo) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,26 L62,26 L74,38 L74,80 Q74,82 72,82 L36,82 Q34,82 34,80 L34,28 Q34,26 36,26 Z" />
+    <path
+        android:fillColor="#C5CAE9"
+        android:pathData="M62,26 L74,38 L64,38 Q62,38 62,36 Z" />
+    <path
+        android:fillColor="#9FA8DA"
+        android:pathData="M40,44 H58 V47 H40 Z M40,52 H68 V55 H40 Z" />
+    <path
+        android:pathData="M44,60 L64,76 M64,60 L44,76"
+        android:strokeColor="#FF9800"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round" />
+</vector>

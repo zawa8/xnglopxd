@@ -31,6 +31,24 @@ itself doesn't have verified per-script data for yet either.
   transliterate menu that runs `XngloCore.toXi38`/`toU38` over the
   current text selection (or the whole document if nothing's selected).
 
+## Notepad++-style editing (app/)
+- `EditorState.kt` -- the open document: text + selection, file uri/name,
+  modified flag, LF/CRLF, undo history, and the file/edit operations.
+- `FileIo.kt` -- read/write via the Storage Access Framework (open, save,
+  save as; UTF-8, BOM stripped on read, CRLF detected and kept on save).
+- `UndoManager.kt` -- snapshot undo/redo (typing within 1s = one step).
+- `TextOps.kt` -- pure Kotlin helpers (find/regex/replace, line ops,
+  line/col). No Android dependency, so it compiles and tests with bare
+  `kotlinc` like `xnglo_core`.
+- `MainActivity.kt` -- menu bar: File (new, open, save, save as, exit),
+  Edit (undo/redo, cut/copy/paste, select all, duplicate/delete/move line,
+  UPPER/lower, trim trailing spaces, insert date/time), Search (find,
+  replace, find next/prev, go to line), Font, Translit. Find bar has match
+  case + regex, highlights all matches. Status bar shows Ln/Col, selection,
+  length, EOL (tap to toggle) and encoding. Hardware-keyboard shortcuts:
+  Ctrl+N/O/S/Shift+S/F/H/G/Z/Y/D/L, F3/Shift+F3. Unsaved-changes prompt on
+  new/open/exit. "Open with" from file managers (VIEW text/*).
+
 ## What's actually been verified here
 This sandbox has no Android SDK, no emulator, and no real Gradle Android
 build -- `app/` has **never been compiled**, not even a syntax check
@@ -74,7 +92,7 @@ This passes the same assertions as xnglotr's own
 - No launcher icon (`android:icon` removed from `AndroidManifest.xml`
   rather than pointing at a `@mipmap/ic_launcher` that doesn't exist) --
   add one under `app/src/main/res/mipmap-*/` when there's real artwork.
-- No persistence (open/save files) -- text lives only in the in-memory
-  `TextFieldValue` for now.
+- No tabs / multiple open documents, no word-wrap toggle (the text field
+  always wraps), no autosave of unsaved text across process death.
 - No unit/instrumented tests for `app/` itself (would need Robolectric or
   a real device/emulator, neither available here).

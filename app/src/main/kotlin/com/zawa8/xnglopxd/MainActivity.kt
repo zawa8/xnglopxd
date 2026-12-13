@@ -481,7 +481,7 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
                 )
                 // Notepad++-style menu bar
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                    MenuButton("File") { close ->
+                    MenuButton("fayil") { close ->
                         MenuItem("New", "Ctrl+N") { close(); newTab() }
                         MenuItem("Open...", "Ctrl+O") { close(); doOpen() }
                         HorizontalDivider()
@@ -491,7 +491,7 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
                         MenuItem("Close tab", "Ctrl+W") { close(); requestClose(state) }
                         MenuItem("Exit") { close(); doExit() }
                     }
-                    MenuButton("Edit") { close ->
+                    MenuButton("edit") { close ->
                         MenuItem("Undo", "Ctrl+Z", enabled = state.undoManager.canUndo) { close(); state.undo() }
                         MenuItem("Redo", "Ctrl+Y", enabled = state.undoManager.canRedo) { close(); state.redo() }
                         HorizontalDivider()
@@ -521,7 +521,7 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
                             )
                         }
                     }
-                    MenuButton("Search") { close ->
+                    MenuButton("srch") { close ->
                         MenuItem("Find...", "Ctrl+F") { close(); openFind(false) }
                         MenuItem("Replace...", "Ctrl+H") { close(); openFind(true) }
                         MenuItem("Find next", "F3", enabled = matches.isNotEmpty()) { close(); findNext() }
@@ -529,7 +529,7 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
                         HorizontalDivider()
                         MenuItem("Go to line...", "Ctrl+G") { close(); gotoOpen = true }
                     }
-                    MenuButton("View") { close ->
+                    MenuButton("wiyu") { close ->
                         MenuItem(if (wordWrap) "Word wrap: on" else "Word wrap: off") {
                             close()
                             wordWrap = !wordWrap
@@ -544,7 +544,7 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
                             switchTo((docs.indexOf(state) - 1 + docs.size) % docs.size)
                         }
                     }
-                    MenuButton("Font") { close ->
+                    MenuButton("font") { close ->
                         LocalFonts.ALL.forEach { option ->
                             DropdownMenuItem(
                                 text = {
@@ -564,7 +564,7 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
                             )
                         }
                     }
-                    MenuButton("Translit") { close ->
+                    MenuButton("ttr") { close ->
                         MenuItem("-> xi38 (full romanization)") {
                             close()
                             state.transformSelection(XngloCore::toXi38)

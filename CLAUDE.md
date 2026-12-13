@@ -92,7 +92,8 @@ This passes the same assertions as xnglotr's own
 - No launcher icon (`android:icon` removed from `AndroidManifest.xml`
   rather than pointing at a `@mipmap/ic_launcher` that doesn't exist) --
   add one under `app/src/main/res/mipmap-*/` when there's real artwork.
-- No tabs / multiple open documents, no word-wrap toggle (the text field
-  always wraps), no autosave of unsaved text across process death.
+- No autosave of unsaved text across process death. Tabs: one
+  `EditorState` per tab (`MainActivity.kt` `docs`); View > Word wrap
+  toggles wrapping (off = text field inside a horizontal scroll).
 - No unit/instrumented tests for `app/` itself (would need Robolectric or
   a real device/emulator, neither available here).

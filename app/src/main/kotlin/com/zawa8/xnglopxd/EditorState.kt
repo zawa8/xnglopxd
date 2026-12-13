@@ -14,12 +14,12 @@ import androidx.compose.ui.text.input.TextFieldValue
  * from, modified flag, line-ending style, undo history, and the file / edit
  * operations the menus call.
  */
-class EditorState(private val context: Context) {
+class EditorState(private val context: Context, private val untitledName: String = "untitled") {
     var text by mutableStateOf(TextFieldValue(""))
         private set
     var fileUri by mutableStateOf<Uri?>(null)
         private set
-    var fileName by mutableStateOf("untitled")
+    var fileName by mutableStateOf(untitledName)
         private set
     var dirty by mutableStateOf(false)
         private set
@@ -133,14 +133,19 @@ class EditorState(private val context: Context) {
     fun newDocument() {
         text = TextFieldValue("")
         fileUri = null
-        fileName = "untitled"
+        fileName = untitledName
         eol = "\n"
         dirty = false
         undoManager.reset()
     }
 
-    fun loadUri(uri: Uri) {
-        try {
+    /** Marks the document as unmodified (used by "don't save"). */
+    fun discardChanges() {
+        dirty = false
+    }
+
+    fun loadUri(uri: Uri): Boolean {
+        return try {
             var s = FileIo.readText(context, uri)
             if (s.startsWith("\uFEFF")) s = s.substring(1) // UTF-8 BOM
             val crlf = s.contains("\r\n")
@@ -151,8 +156,10 @@ class EditorState(private val context: Context) {
             eol = if (crlf) "\r\n" else "\n"
             dirty = false
             undoManager.reset()
+            true
         } catch (e: Exception) {
             toast("Open failed: ${e.message}")
+            false
         }
     }
 
@@ -181,7 +188,7 @@ class EditorState(private val context: Context) {
 
     fun saveAs(then: (() -> Unit)? = null) {
         afterSave = then
-        launchSaveAs?.invoke(if (fileName == "untitled") "untitled.txt" else fileName)
+        launchSaveAs?.invoke(if (fileUri == null) "$fileName.txt" else fileName)
     }
 
     /** Result of the save-as picker (null = cancelled). */

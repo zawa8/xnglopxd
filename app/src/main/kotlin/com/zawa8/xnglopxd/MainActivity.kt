@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -50,6 +52,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +63,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -139,6 +144,9 @@ class MainActivity : ComponentActivity() {
 private fun familyFor(context: Context, option: LocalFontOption): FontFamily =
     FontManager.loadTypeface(context, option)?.let { FontFamily(it) } ?: FontFamily.Default
 
+/** A modified document waiting for the user's save / discard / cancel decision. */
+private class Pending(val doc: EditorState, val onDone: () -> Unit)
+
 private val MATCH_BG = Color(0xFFFFF59D)
 private val CURRENT_MATCH_BG = Color(0xFFFFB74D)
 
@@ -167,7 +175,13 @@ private class HighlightTransformation(
 @Composable
 fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {}) {
     val context = LocalContext.current
-    val state = remember { EditorState(context) }
+    // tabs: one EditorState per open document
+    val docs = remember { mutableStateListOf(EditorState(context, "new 1")) }
+    var active by remember { mutableIntStateOf(0) }
+    var newCounter by remember { mutableIntStateOf(2) }
+    val state = docs[active.coerceIn(0, docs.lastIndex)]
+    val prefs = remember { context.getSharedPreferences("xnglopxd_prefs", Context.MODE_PRIVATE) }
+    var wordWrap by remember { mutableStateOf(prefs.getBoolean("word-wrap", true)) }
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
@@ -178,6 +192,8 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
     val focusRequester = remember { FocusRequester() }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var viewportPx by remember { mutableIntStateOf(0) }
+    var viewportWidthPx by remember { mutableIntStateOf(0) }
+    val hScroll = rememberScrollState()
     var revealTick by remember { mutableIntStateOf(0) }
     var focusOnReveal by remember { mutableStateOf(false) }
 
@@ -192,15 +208,90 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
     // dialogs
     var gotoOpen by remember { mutableStateOf(false) }
     var gotoText by remember { mutableStateOf("") }
-    var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var pending by remember { mutableStateOf<Pending?>(null) }
+    var saveAsTarget by remember { mutableStateOf<EditorState?>(null) }
 
     val saveAsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
-    ) { uri -> state.onSaveAsResult(uri) }
-    SideEffect { state.launchSaveAs = { name -> saveAsLauncher.launch(name) } }
+    ) { uri ->
+        saveAsTarget?.onSaveAsResult(uri)
+        saveAsTarget = null
+    }
+    SideEffect {
+        docs.forEach { d ->
+            d.launchSaveAs = { name ->
+                saveAsTarget = d
+                saveAsLauncher.launch(name)
+            }
+        }
+    }
 
     fun resetScroll() {
         scope.launch { scroll.scrollTo(0) }
+    }
+
+    fun switchTo(i: Int) {
+        active = i.coerceIn(0, docs.lastIndex)
+        resetScroll()
+    }
+
+    fun newTab() {
+        docs.add(EditorState(context, "new ${newCounter++}"))
+        switchTo(docs.lastIndex)
+    }
+
+    fun openInTab(uri: Uri) {
+        val existing = docs.indexOfFirst { it.fileUri == uri }
+        if (existing >= 0) {
+            switchTo(existing)
+            return
+        }
+        // reuse the current tab when it is an untouched empty one
+        if (state.fileUri == null && !state.dirty && state.text.text.isEmpty()) {
+            if (state.loadUri(uri)) resetScroll()
+            return
+        }
+        val d = EditorState(context, "new ${newCounter}")
+        if (d.loadUri(uri)) {
+            newCounter++
+            docs.add(d)
+            switchTo(docs.lastIndex)
+        }
+    }
+
+    fun closeTab(doc: EditorState) {
+        val idx = docs.indexOf(doc)
+        if (idx < 0) return
+        docs.removeAt(idx)
+        if (docs.isEmpty()) {
+            docs.add(EditorState(context, "new ${newCounter++}"))
+            active = 0
+        } else {
+            if (idx < active) active--
+            active = active.coerceIn(0, docs.lastIndex)
+        }
+        resetScroll()
+    }
+
+    // Closes [doc], asking about unsaved changes first.
+    fun requestClose(doc: EditorState) {
+        if (doc.dirty) {
+            switchTo(docs.indexOf(doc))
+            pending = Pending(doc) { closeTab(doc) }
+        } else {
+            closeTab(doc)
+        }
+    }
+
+    // Quits once every modified tab has been saved or discarded.
+    fun doExit() {
+        val d = docs.firstOrNull { it.dirty }
+        if (d == null) {
+            (context as? Activity)?.finish()
+        } else {
+            switchTo(docs.indexOf(d))
+            pending = Pending(d) { doExit() }
+        }
     }
 
     val openLauncher = rememberLauncherForActivityResult(
@@ -215,31 +306,15 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
             } catch (e: Exception) {
                 // not every provider offers persistable grants; the session grant is enough
             }
-            state.loadUri(uri)
-            resetScroll()
+            openInTab(uri)
         }
     }
 
-    // Runs [action] now, or after the user decides what to do with unsaved changes.
-    fun guardDirty(action: () -> Unit) {
-        if (!state.dirty) action() else pendingAction = action
-    }
-
-    fun doNew() = guardDirty {
-        state.newDocument()
-        resetScroll()
-    }
-
-    fun doOpen() = guardDirty { openLauncher.launch(arrayOf("*/*")) }
-
-    fun doExit() = guardDirty { (context as? Activity)?.finish() }
+    fun doOpen() = openLauncher.launch(arrayOf("*/*"))
 
     LaunchedEffect(incomingUri) {
         if (incomingUri != null) {
-            guardDirty {
-                state.loadUri(incomingUri)
-                resetScroll()
-            }
+            openInTab(incomingUri)
             onIncomingConsumed()
         }
     }
@@ -333,7 +408,7 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
         }
     }
 
-    BackHandler(enabled = findOpen || state.dirty) {
+    BackHandler(enabled = findOpen || docs.any { it.dirty }) {
         if (findOpen) findOpen = false else doExit()
     }
 
@@ -347,8 +422,14 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
         }
         if (!e.isCtrlPressed) return false
         return when (e.key) {
-            Key.N -> { doNew(); true }
+            Key.N -> { newTab(); true }
             Key.O -> { doOpen(); true }
+            Key.W -> { requestClose(state); true }
+            Key.Tab -> {
+                val step = if (e.isShiftPressed) -1 else 1
+                switchTo((docs.indexOf(state) + step + docs.size) % docs.size)
+                true
+            }
             Key.S -> { if (e.isShiftPressed) state.saveAs() else state.save(); true }
             Key.F -> { openFind(false); true }
             Key.H -> { openFind(true); true }
@@ -401,12 +482,13 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
                 // Notepad++-style menu bar
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                     MenuButton("File") { close ->
-                        MenuItem("New", "Ctrl+N") { close(); doNew() }
+                        MenuItem("New", "Ctrl+N") { close(); newTab() }
                         MenuItem("Open...", "Ctrl+O") { close(); doOpen() }
                         HorizontalDivider()
                         MenuItem("Save", "Ctrl+S") { close(); state.save() }
                         MenuItem("Save as...", "Ctrl+Shift+S") { close(); state.saveAs() }
                         HorizontalDivider()
+                        MenuItem("Close tab", "Ctrl+W") { close(); requestClose(state) }
                         MenuItem("Exit") { close(); doExit() }
                     }
                     MenuButton("Edit") { close ->
@@ -447,6 +529,21 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
                         HorizontalDivider()
                         MenuItem("Go to line...", "Ctrl+G") { close(); gotoOpen = true }
                     }
+                    MenuButton("View") { close ->
+                        MenuItem(if (wordWrap) "Word wrap: on" else "Word wrap: off") {
+                            close()
+                            wordWrap = !wordWrap
+                            prefs.edit().putBoolean("word-wrap", wordWrap).apply()
+                        }
+                        MenuItem("Next tab", "Ctrl+Tab", enabled = docs.size > 1) {
+                            close()
+                            switchTo((docs.indexOf(state) + 1) % docs.size)
+                        }
+                        MenuItem("Previous tab", "Ctrl+Shift+Tab", enabled = docs.size > 1) {
+                            close()
+                            switchTo((docs.indexOf(state) - 1 + docs.size) % docs.size)
+                        }
+                    }
                     MenuButton("Font") { close ->
                         LocalFonts.ALL.forEach { option ->
                             DropdownMenuItem(
@@ -477,6 +574,34 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
                             state.transformSelection(XngloCore::toU38)
                         }
                     }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val sel = active.coerceIn(0, docs.lastIndex)
+                    ScrollableTabRow(
+                        selectedTabIndex = sel,
+                        edgePadding = 0.dp,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        docs.forEachIndexed { i, d ->
+                            Tab(selected = i == sel, onClick = { switchTo(i) }) {
+                                Row(
+                                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        (if (d.dirty) "*" else "") + d.fileName,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.widthIn(max = 140.dp)
+                                    )
+                                    IconButton(onClick = { requestClose(d) }, modifier = Modifier.size(28.dp)) {
+                                        Icon(Icons.Filled.Close, contentDescription = "Close tab", modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    IconButton(onClick = { newTab() }) { Icon(Icons.Filled.Add, contentDescription = "New tab") }
                 }
                 HorizontalDivider()
             }
@@ -523,25 +648,20 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .onSizeChanged { viewportPx = it.height }
+                .onSizeChanged {
+                    viewportPx = it.height
+                    viewportWidthPx = it.width
+                }
         ) {
-            val minHeight = with(LocalDensity.current) { viewportPx.toDp() } - 24.dp
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scroll)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { focusRequester.requestFocus() }
-                    .padding(12.dp)
-            ) {
+            val density = LocalDensity.current
+            val minHeight = (with(density) { viewportPx.toDp() } - 24.dp).coerceAtLeast(0.dp)
+            val minWidth = (with(density) { viewportWidthPx.toDp() } - 24.dp).coerceAtLeast(0.dp)
+            val field: @Composable (Modifier) -> Unit = { m ->
                 BasicTextField(
                     value = state.text,
                     onValueChange = { state.onUserChange(it) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = minHeight.coerceAtLeast(0.dp))
+                    modifier = m
+                        .defaultMinSize(minHeight = minHeight)
                         .focusRequester(focusRequester),
                     textStyle = MaterialTheme.typography.bodyLarge.copy(
                         color = MaterialTheme.colorScheme.onSurface,
@@ -553,29 +673,49 @@ fun NotepadScreen(incomingUri: Uri? = null, onIncomingConsumed: () -> Unit = {})
                     keyboardOptions = KeyboardOptions.Default
                 )
             }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scroll)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { focusRequester.requestFocus() }
+                    .padding(12.dp)
+            ) {
+                if (wordWrap) {
+                    field(Modifier.fillMaxWidth())
+                } else {
+                    // unbounded width inside a horizontal scroll = no wrapping
+                    Box(modifier = Modifier.horizontalScroll(hScroll)) {
+                        field(Modifier.defaultMinSize(minWidth = minWidth))
+                    }
+                }
+            }
         }
     }
 
     // ---- dialogs --------------------------------------------------------
 
-    pendingAction?.let { action ->
+    pending?.let { p ->
         AlertDialog(
-            onDismissRequest = { pendingAction = null },
+            onDismissRequest = { pending = null },
             title = { Text("Unsaved changes") },
-            text = { Text("Save changes to ${state.fileName}?") },
+            text = { Text("Save changes to ${p.doc.fileName}?") },
             confirmButton = {
                 TextButton(onClick = {
-                    pendingAction = null
-                    state.save(action)
+                    pending = null
+                    p.doc.save(p.onDone)
                 }) { Text("Save") }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = {
-                        pendingAction = null
-                        action()
+                        pending = null
+                        p.doc.discardChanges()
+                        p.onDone()
                     }) { Text("Don't save") }
-                    TextButton(onClick = { pendingAction = null }) { Text("Cancel") }
+                    TextButton(onClick = { pending = null }) { Text("Cancel") }
                 }
             }
         )
